@@ -569,7 +569,7 @@ function card(r, m){
   return `<article class="card ${cls}" data-cat="${esc(r.cat)}">
     <div class="tile" aria-hidden="true">${esc(r.cat.charAt(0).toUpperCase())}</div>
     <div class="cbody">
-      <h3>${esc(r.title)}</h3>
+      <h3>${esc(r.displayTitle)}</h3>
       <div class="meta"><span class="cat">${esc(r.cat)}</span><span class="mi">${ICON_CLOCK}~${r.time} min</span><span class="mi">${ICON_USERS}${people}</span>${r.season?`<span>${r.season==="estate"?"Piatto fresco":"Piatto caldo"}</span>`:""}${badge}</div>
       ${bar}
       ${m?`<div class="have">${m.have.length} ${m.have.length===1?"ingrediente che hai":"ingredienti che hai"}</div>`:""}
@@ -580,7 +580,7 @@ function card(r, m){
           <div>${steps?`<h4>Procedimento</h4><ol class="steps">${steps}</ol>`:""}</div>
         </div>
         ${r.link?`<p style="margin:12px 0 0"><a href="${esc(r.link)}" target="_blank" rel="noopener">Apri il video originale</a></p>`:""}
-        ${S.canEdit?`<div class="actions"><button class="btn ghost small" type="button" data-edit="${esc(r.title)}">Modifica</button><button class="btn danger small" type="button" data-del-recipe="${esc(r.title)}">Elimina</button></div>`:""}
+        ${S.canEdit ? r.duplicateTitle ? `<p class="note">Titolo duplicato nell’archivio: modifica ed eliminazione richiedono un identificativo univoco.</p>` : `<div class="actions"><button class="btn ghost small" type="button" data-edit="${r.index}">Modifica</button><button class="btn danger small" type="button" data-del-recipe="${r.index}">Elimina</button></div>` : ""}
       </details>
     </div>
   </article>`;
@@ -714,6 +714,8 @@ function netErr(e){ const m = String((e&&e.message)||e||""); return /failed to f
 function setStatus(t){ $("status").textContent = t; const m=$("load-msg"); if(m) m.textContent = t; }
 function setRecipes(list, source){
   const cnt = {}, sigs = {}, out = [];
+  const titleCounts = {};
+  list.forEach(r=>{ const k = strip(r.title).replace(/\s+/g," "); titleCounts[k] = (titleCounts[k]||0)+1; });
   list.forEach(r=>{
     const k = strip(r.title).replace(/\s+/g," ");
     const sig = strip(r.ing.join("|")+"#"+r.steps.join("|")).replace(/\s+/g," ");
@@ -721,7 +723,11 @@ function setRecipes(list, source){
     if(sg.has(sig)) return; /* copia identica: la salto */
     sg.add(sig);
     cnt[k] = (cnt[k]||0)+1;
-    out.push(enrich(cnt[k]>1 ? Object.assign({}, r, {title: r.title+" "+cnt[k]}) : r));
+    out.push(enrich(Object.assign({}, r, {
+      index: out.length,
+      displayTitle: cnt[k]>1 ? r.title+" "+cnt[k] : r.title,
+      duplicateTitle: titleCounts[k]>1
+    })));
   });
   S.recipes = out; S.source = source; buildDatalist(); refresh();
   setStatus(out.length+" ricette · "+source);
@@ -732,7 +738,7 @@ function setRecipes(list, source){
 const TXT_KEY = "ricettario-txt";
 function fromText(t, label){
   const list = parseRecipes(t,"Altro");
-  if(!list.length) throw new Error("nessuna ricetta riconosciuta nel file");
+  if(!list.length && t.trim()) throw new Error("nessuna ricetta riconosciuta nel file");
   setRecipes(list, label);
   return list.length;
 }
@@ -795,17 +801,17 @@ async function api(body){
   return await r.json();
 }
 let EDIT = null;
-function openEditor(title, mode){
+function openEditor(index, mode){
   const isNew = mode==="new";
-  const r = isNew ? {title:"", cat:"Primi", ing:[], steps:[], link:""} : S.recipes.find(x=>x.title===title);
-  if(!r) return;
+  const r = isNew ? {title:"", cat:"Primi", ing:[], steps:[], link:""} : S.recipes[Number(index)];
+  if(!r || (!isNew && r.duplicateTitle)) return;
   EDIT = {title: isNew ? "" : r.title, mode};
   const del = mode==="delete";
   $("ed-h").textContent = isNew ? "Nuova ricetta" : del ? "Elimina ricetta" : "Modifica ricetta";
   $("ed-ok").textContent = del ? "Elimina" : "Salva";
   $("ed-ok").classList.toggle("danger", del);
   $("ed-fields").hidden = del; $("ed-del").hidden = !del;
-  $("ed-del-text").textContent = "Eliminare \""+r.title+"\"? Non tornerà dalle note e non si può annullare.";
+  $("ed-del-text").textContent = "Eliminare \""+(r.displayTitle||r.title)+"\"? Non tornerà dalle note e non si può annullare.";
   const cats = KNOWN_CATS.slice(); if(!cats.includes(r.cat)) cats.push(r.cat);
   $("ed-cat").innerHTML = cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
   $("ed-cat").value = r.cat;

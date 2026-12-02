@@ -617,7 +617,7 @@ function lev(a,b,max){
   return prev[bl];
 }
 const WORDS = new WeakMap();
-function words(r){ let w=WORDS.get(r); if(!w){ w={t:strip(r.title).split(/[^a-z0-9]+/).filter(Boolean), i:strip(r.ing.join(" ")).split(/[^a-z0-9]+/).filter(Boolean)}; WORDS.set(r,w); } return w; }
+function words(r){ let w=WORDS.get(r); if(!w){ w={t:strip(r.displayTitle||r.title).split(/[^a-z0-9]+/).filter(Boolean), i:strip(r.ing.join(" ")).split(/[^a-z0-9]+/).filter(Boolean)}; WORDS.set(r,w); } return w; }
 function wordScore(term, ws){
   const st = termStem(term); let best = 0;
   for(const w of ws){

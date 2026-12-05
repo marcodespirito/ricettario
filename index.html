@@ -682,20 +682,20 @@ function renderFridge(){
   if(!S.fridge.length){ out.innerHTML = ""; return; }
   const fs = fridgeStems(), maxMiss = +$("f-miss").value;
   const minHave = S.fridge.length>=2 ? 2 : 1;
-  const scored = S.recipes.filter(passes).map(r=>({r, m:match(r,fs)})).filter(x=>x.m.have.length>=1)
+  const scored = S.recipes.filter(passes).map(r=>({r, m:match(r,fs)})).filter(x=>x.m.have.length>=1 || x.m.miss.length===0)
     .sort((a,b)=>a.m.miss.length-b.m.miss.length || b.m.have.length-a.m.have.length);
-  const res = scored.filter(x=>x.m.have.length>=minHave && x.m.miss.length<=maxMiss);
+  const res = scored.filter(x=>x.m.miss.length<=maxMiss && (x.m.miss.length===0 || x.m.have.length>=minHave));
   const full = res.filter(x=>x.m.miss.length===0), part = res.filter(x=>x.m.miss.length>0);
   const h = t=>`<h2 class="list-head">${t}</h2>`;
   let html = "";
-  if(full.length) html += h(`Pronte da fare (${full.length})`)+full.slice(0,30).map(x=>card(x.r,x.m)).join("");
+  if(full.length) html += h(`Pronte da fare (${full.length})`)+full.map(x=>card(x.r,x.m)).join("");
   if(part.length) html += h(`Quasi pronte (${part.length})`)+part.slice(0,40).map(x=>card(x.r,x.m)).join("");
   if(res.length<6){
     const inRes = new Set(res.map(x=>x.r));
-    const near = scored.filter(x=>!inRes.has(x.r)).slice(0,10);
-    if(near.length) html += h(res.length?"Altre ricette con i tuoi ingredienti":"Ricette con i tuoi ingredienti, a cui mancano più cose")+near.map(x=>card(x.r,x.m)).join("");
+    const near = scored.filter(x=>!inRes.has(x.r) && x.m.miss.length<=maxMiss).slice(0,10);
+    if(near.length) html += h(res.length?"Altre ricette con i tuoi ingredienti":"Ricette con i tuoi ingredienti")+near.map(x=>card(x.r,x.m)).join("");
   }
-  out.innerHTML = html || `<p class="empty">Nessuna ricetta contiene questi ingredienti tra le ${S.recipes.length} lette (${esc(S.source)}). Prova con un altro nome, per esempio al singolare o al plurale.</p>`;
+  out.innerHTML = html || `<p class="empty">Nessuna ricetta rispetta il limite degli ingredienti mancanti tra le ${S.recipes.length} lette (${esc(S.source)}). Aggiungi ingredienti o aumenta il limite.</p>`;
 }
 function renderDetected(){
   $("photo-list").hidden = !S.detected.length;
